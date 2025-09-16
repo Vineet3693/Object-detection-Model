@@ -4,21 +4,12 @@ import React, { useRef, useEffect, useState } from "react";
 import * as cocoSsd from "@tensorflow-models/coco-ssd";
 import * as tf from "@tensorflow/tfjs";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { showError } from "@/utils/toast";
-import { Loader2 } from "lucide-react";
 
 const ObjectDetection = () => {
   const [model, setModel] = useState<cocoSsd.ObjectDetection | null>(null);
   const [isWebcamActive, setIsWebcamActive] = useState(false);
-  const [predictions, setPredictions] = useState<cocoSsd.DetectedObject[]>([]);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animationFrameId = useRef<number | null>(null);
@@ -46,7 +37,6 @@ const ObjectDetection = () => {
       !canvasRef.current ||
       videoRef.current.readyState !== 4
     ) {
-      animationFrameId.current = requestAnimationFrame(predictObjects);
       return;
     }
 
@@ -59,12 +49,11 @@ const ObjectDetection = () => {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    const detectedObjects = await model.detect(video);
-    setPredictions(detectedObjects);
+    const predictions = await model.detect(video);
 
     ctx.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
 
-    detectedObjects.forEach((prediction) => {
+    predictions.forEach((prediction) => {
       const [x, y, width, height] = prediction.bbox;
       const text = `${prediction.class} - ${Math.round(
         prediction.score * 100,
@@ -98,7 +87,7 @@ const ObjectDetection = () => {
           videoRef.current.srcObject = stream;
           videoRef.current.addEventListener("loadeddata", () => {
             setIsWebcamActive(true);
-            animationFrameId.current = requestAnimationFrame(predictObjects);
+            predictObjects();
           });
         }
       } catch (error) {
@@ -116,10 +105,8 @@ const ObjectDetection = () => {
     }
     if (animationFrameId.current) {
       cancelAnimationFrame(animationFrameId.current);
-      animationFrameId.current = null;
     }
     setIsWebcamActive(false);
-    setPredictions([]);
   };
 
   useEffect(() => {
@@ -132,31 +119,23 @@ const ObjectDetection = () => {
     <Card className="w-full max-w-3xl mx-auto">
       <CardHeader>
         <CardTitle className="text-center">Real-Time Object Detection</CardTitle>
-        {isWebcamActive && (
-          <CardDescription className="text-center">
-            {predictions.length} object(s) detected
-          </CardDescription>
-        )}
       </CardHeader>
       <CardContent>
-        <div className="relative aspect-video bg-muted rounded-md flex items-center justify-center overflow-hidden">
-          <video ref={videoRef} autoPlay playsInline muted className="hidden" />
+        <div className="relative aspect-video bg-muted rounded-md flex items-center justify-center">
+          <video
+            ref={videoRef}
+            autoPlay
+            playsInline
+            muted
+            className={`w-full h-full object-contain rounded-md ${isWebcamActive ? 'hidden' : ''}`}
+          />
           <canvas
             ref={canvasRef}
-            className={`w-full h-full object-contain ${
-              !isWebcamActive ? "hidden" : ""
-            }`}
+            className={`w-full h-full object-contain rounded-md ${!isWebcamActive ? 'hidden' : ''}`}
           />
-          {!isWebcamActive && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 text-foreground rounded-md">
-              {!model ? (
-                <div className="flex items-center space-x-2">
-                  <Loader2 className="h-6 w-6 animate-spin" />
-                  <p>Loading Model...</p>
-                </div>
-              ) : (
-                <p className="text-muted-foreground">Webcam is off</p>
-              )}
+          {!model && (
+            <div className="absolute inset-0 flex items-center justify-center bg-background/80 text-foreground rounded-md">
+              <p>Loading Model... Please wait.</p>
             </div>
           )}
         </div>
@@ -169,24 +148,8 @@ const ObjectDetection = () => {
             </Button>
           )}
         </div>
-        {isWebcamActive && predictions.length > 0 && (
-          <div className="mt-4">
-            <h3 className="text-lg font-semibold text-center mb-2">
-              Detected Objects
-            </h3>
-            <div className="flex flex-wrap justify-center gap-2">
-              {predictions.map((p, i) => (
-                <Badge key={`${p.class}-${i}`} variant="secondary">
-                  {p.class} ({(p.score * 100).toFixed(1)}%)
-                </Badge>
-              ))}
-            </div>
-          </div>
-        )}
-        <p className="text-center text-sm text-muted-foreground mt-4">
-          {model
-            ? "Click 'Start Webcam' to begin."
-            : "Please wait for the model to load."}
+        <p className="text-center text-sm text-muted-foreground mt-2">
+          You will need to grant permission to access your webcam.
         </p>
       </CardContent>
     </Card>
